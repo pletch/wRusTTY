@@ -11,6 +11,8 @@ release job publishes it as the GitHub release notes.
 
 ## [Unreleased]
 
+## [0.7.4] - 2026-11-29
+
 ### Fixed
 
 - Clicking from one pane to another could leave the new pane taking Enter and
@@ -534,7 +536,8 @@ the encrypted credential vault, split panes, SFTP file browsing, PuTTY session
 and key import, and the Ghostty-based terminal. See the README for the full
 feature list.
 
-[Unreleased]: https://github.com/pletch/wRusTTY/compare/v0.7.3...HEAD
+[Unreleased]: https://github.com/pletch/wRusTTY/compare/v0.7.4...HEAD
+[0.7.4]: https://github.com/pletch/wRusTTY/compare/v0.7.3...v0.7.4
 [0.7.3]: https://github.com/pletch/wRusTTY/compare/v0.7.2...v0.7.3
 [0.7.2]: https://github.com/pletch/wRusTTY/compare/v0.7.1...v0.7.2
 [0.7.1]: https://github.com/pletch/wRusTTY/compare/v0.7.0...v0.7.1
