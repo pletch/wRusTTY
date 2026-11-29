@@ -165,6 +165,13 @@ export interface TerminalEngine {
    * focus (WebView2 can sever it, leaving printable keys dead). Optional.
    */
   resetInputContext?(): void
+  /**
+   * The same reset, for a pane that just became active, and only if its input
+   * element already has focus. The blur and refocus it does are invisible to
+   * the pane: a selection or mouse press in progress survives, and the program
+   * gets no focus reports. Optional.
+   */
+  refreshInputContext?(): void
 
   /**
    * Report that the engine failed to start (or died). Optional: only engines

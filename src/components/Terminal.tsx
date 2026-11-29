@@ -594,6 +594,19 @@ export function Terminal({
     updateScrollbarFocusRef.current?.(!!active)
   }, [active])
 
+  // Switching panes can leave the new one's input box focused with a dead
+  // input context: Enter and arrows work, letters vanish. The window-focus
+  // handler below resets it on Alt-Tab; a click from one pane to another
+  // needs the same. Not on Android, where a blur drops the soft keyboard (and
+  // panes there are tabs, not splits).
+  const wasActiveRef = useRef(active)
+  useEffect(() => {
+    const was = wasActiveRef.current
+    wasActiveRef.current = active
+    if (!active || was || isAndroid) return
+    termRef.current?.refreshInputContext?.()
+  }, [active])
+
   // Runs a search with the current toggles. An empty or invalid query clears
   // highlights and the count.
   function runSearch(

@@ -739,6 +739,8 @@ export class GhosttyEngine implements TerminalEngine {
   }
 
   private onFocus = () => {
+    // A reset's refocus; the pane never lost focus as far as anyone can tell.
+    if (this.inputHandler?.refocusing) return
     this.focused = true
     // Coming back mid-blink would otherwise show a gap where the cursor is.
     this.cursorBlinkOn = true
@@ -747,6 +749,8 @@ export class GhosttyEngine implements TerminalEngine {
   }
 
   private onBlur = () => {
+    // A reset's blur: see GhosttyInputHandler.refocusing.
+    if (this.inputHandler?.refocusing) return
     this.focused = false
     this.needsRedraw = true
     // A release outside the window never reaches us; clear held-button and
@@ -1426,6 +1430,7 @@ export class GhosttyEngine implements TerminalEngine {
     // Focus lives on the input handler's element.
     this.inputHandler.element.addEventListener('focus', this.onFocus)
     this.inputHandler.element.addEventListener('blur', this.onBlur)
+    this.inputHandler.onRefocusFailed = this.onBlur
 
     if (this.wasm) {
       this.setupRenderer()
@@ -2362,6 +2367,13 @@ export class GhosttyEngine implements TerminalEngine {
     this.inputHandler?.resetForRefocus()
   }
 
+  /** See TerminalEngine.refreshInputContext. */
+  refreshInputContext(): void {
+    const handler = this.inputHandler
+    if (!handler || document.activeElement !== handler.element) return
+    handler.resetForRefocus()
+  }
+
   clearSelection(): void {
     // The mark cursor is drawn as the selection, so end mark mode too.
     this.markMode.cancel()
@@ -2425,6 +2437,8 @@ export class GhosttyEngine implements TerminalEngine {
     lines.push(`mouseTracking=${this.mouseTracking()} (a plain drag goes to the program, not this pane)`)
     const cur = this.terminalCursorCell()
     lines.push(`cursor=${cur.x},${cur.y}`)
+    // Typing that doesn't arrive: see GhosttyInputHandler.describeState.
+    if (this.inputHandler) lines.push(...this.inputHandler.describeState())
     lines.push(
       sel
         ? `selection=(${sel.start.x},${sel.start.y})..(${sel.end.x},${sel.end.y})` +

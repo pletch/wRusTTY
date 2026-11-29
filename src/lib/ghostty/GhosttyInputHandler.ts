@@ -89,6 +89,7 @@ export class GhosttyInputHandler {
     ta.addEventListener('compositionend', this.handleCompositionEnd)
     ta.addEventListener('input', this.handleInput)
     ta.addEventListener('blur', this.handleBlur)
+    ta.addEventListener('focus', this.handleFocus)
   }
 
   focus() {
@@ -113,14 +114,67 @@ export class GhosttyInputHandler {
    */
   resetForRefocus() {
     this.cancelComposition()
+    this.note('reset', 'input context')
+    this.refocusing = true
     this.element.blur()
     // Refocus a frame later: a blur and focus in one task can be coalesced away.
-    requestAnimationFrame(() => this.element.focus({ preventScroll: true }))
+    requestAnimationFrame(() => {
+      this.element.focus({ preventScroll: true })
+      this.refocusing = false
+      // Something else took focus in that frame, so the blur was real after all.
+      if (document.activeElement !== this.element) this.onRefocusFailed?.()
+    })
+  }
+
+  /**
+   * True from a `resetForRefocus` blur until its refocus. The engine ignores
+   * the blur and focus in between: as far as the user is concerned the pane
+   * never lost focus, so a selection being dragged, a held mouse button and
+   * the program's focus reports must all survive it.
+   */
+  refocusing = false
+
+  /** Called when a reset's refocus didn't land; the engine treats it as a blur. */
+  onRefocusFailed: (() => void) | null = null
+
+  /**
+   * The last few things that reached the input box, for the pane dump. Typed
+   * characters are recorded by kind and length, never by value, since a dump
+   * is written to disk and the keys may be a password.
+   */
+  private recent: string[] = []
+  private note(kind: string, detail: string) {
+    const t = (performance.now() / 1000).toFixed(3)
+    this.recent.push(`${t}s ${kind} ${detail}`)
+    if (this.recent.length > RECENT_INPUT_EVENTS) this.recent.shift()
+  }
+
+  /** Input box state for the pane dump: whether it can take typing now, and
+   *  what last reached it. */
+  describeState(): string[] {
+    const active = document.activeElement
+    const activeLabel =
+      active === this.element
+        ? 'this pane\'s input box'
+        : active
+          ? `${active.tagName.toLowerCase()}${active.getAttribute('aria-label') ? ` "${active.getAttribute('aria-label')}"` : ''}`
+          : 'none'
+    return [
+      `input: hasFocus=${active === this.element} activeElement=${activeLabel} documentHasFocus=${document.hasFocus()}`,
+      `input: composing=${this.composing} dropComposition=${this.dropComposition} refocusing=${this.refocusing} pendingValueLength=${this.element.value.length}`,
+      `input: last ${this.recent.length} events (a keydown with no matching input, for a letter, is a dead input context):`,
+      ...this.recent.map((e) => `  ${e}`),
+    ]
   }
 
   private handleBlur = () => {
+    this.note('blur', this.refocusing ? '(reset)' : '')
     // End any composition on blur too.
     this.cancelComposition()
+  }
+
+  private handleFocus = () => {
+    this.note('focus', this.refocusing ? '(reset)' : '')
   }
 
   /**
@@ -139,6 +193,7 @@ export class GhosttyInputHandler {
     this.element.removeEventListener('compositionend', this.handleCompositionEnd)
     this.element.removeEventListener('input', this.handleInput)
     this.element.removeEventListener('blur', this.handleBlur)
+    this.element.removeEventListener('focus', this.handleFocus)
     if (this.element.parentNode === this.container) {
       this.container.removeChild(this.element)
     }
@@ -155,10 +210,12 @@ export class GhosttyInputHandler {
   }
 
   private handleCompositionStart = () => {
+    this.note('compositionstart', '')
     this.composing = true
   }
 
   private handleCompositionEnd = (e: CompositionEvent) => {
+    this.note('compositionend', `len=${e.data?.length ?? 0}${this.dropComposition ? ' dropped' : ''}`)
     this.composing = false
     if (!this.dropComposition) this.deliver(e.data, null)
     this.element.value = ''
@@ -186,6 +243,12 @@ export class GhosttyInputHandler {
 
   private handleInput = (e: Event) => {
     const ie = e as InputEvent
+    this.note(
+      'input',
+      `${ie.inputType} len=${ie.data?.length ?? 0}` +
+        (ie.isComposing ? ' isComposing' : '') +
+        (this.composing ? ' dropped:composing' : ''),
+    )
     if (softModifierArmed() && ie.data) {
       const char = [...ie.data].pop()!
       this.sendModified(char, takeSoftModifiers(), this.composing || ie.isComposing)
@@ -231,9 +294,15 @@ export class GhosttyInputHandler {
   }
 
   private handleKeyDown = (e: KeyboardEvent) => {
-    if (!this.isOurs(e)) return
+    // A single character is recorded as "char", never by value.
+    const keyName = e.key.length === 1 ? 'char' : e.key
+    if (!this.isOurs(e)) {
+      this.note('keydown', `${keyName} not ours` + (e.defaultPrevented ? ' (app binding)' : e.isComposing || e.keyCode === 229 ? ' (IME)' : ''))
+      return
+    }
     const event = softModifierArmed() ? withSoftModifiers(e) : e
     const bytes = this.keyEncoder()?.encode(event)
+    this.note('keydown', `${keyName} ${bytes ? 'encoded' : 'left for input event'}`)
     // No sequence: a bare modifier, or a character the browser is about to
     // deliver as text. Leave the event alone so that text arrives.
     if (!bytes) return
@@ -253,6 +322,9 @@ export class GhosttyInputHandler {
     if (bytes) this.onData(bytes, { kind: 'key', event: e })
   }
 }
+
+/** How many input box events the pane dump shows. */
+const RECENT_INPUT_EVENTS = 30
 
 /** Input types the browser uses for text that was pasted or dropped. */
 const PASTE_INPUT_TYPES = new Set(['insertFromPaste', 'insertFromPasteAsQuotation', 'insertFromDrop'])

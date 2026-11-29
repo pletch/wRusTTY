@@ -11,6 +11,21 @@ release job publishes it as the GitHub release notes.
 
 ## [Unreleased]
 
+### Fixed
+
+- Clicking from one pane to another could leave the new pane taking Enter and
+  the arrow keys but dropping every letter you typed. Switching panes now resets
+  the pane's link to the Windows input method, the same reset that already ran
+  after Alt-Tab. A selection or mouse press in progress survives it, and the
+  program in the pane sees no focus change.
+
+### Changed
+
+- A pane dump (Ctrl+Shift+D) now shows the pane's keyboard input state: whether
+  its input box has focus, whether a composition is stuck open, and the last 30
+  input events. Typed characters are recorded only by kind and length, never by
+  value.
+
 ## [0.7.3] - 2026-11-28
 
 ### Security
