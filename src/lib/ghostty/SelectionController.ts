@@ -11,6 +11,15 @@ import { columnText, isWordChar, type RowText } from './rowText'
 const DRAG_SCROLL_MAX_LINES = 8
 const DRAG_SCROLL_INTERVAL_MS = 50
 
+/**
+ * How far, in CSS pixels, a mouse press has to travel before it becomes a
+ * drag. Windows' own drag threshold is 4 pixels. Without one, a click that
+ * wobbles across a cell boundary (cells are narrow in a wide pane) selects
+ * two blank cells, and copy on select puts them on the clipboard over
+ * whatever was there.
+ */
+export const DRAG_THRESHOLD_PX = 4
+
 export interface Point {
   x: number
   y: number
@@ -65,6 +74,9 @@ export class SelectionController {
   /** The end a shift-click extends from. Survives a completed selection. */
   private anchor: Point | null = null
   private rectangular = false
+  /** Where a mouse press went down, until it travels `DRAG_THRESHOLD_PX`.
+   *  Null for a drag that is already one (touch, shift-click extend). */
+  private pressAt: { clientX: number; clientY: number } | null = null
 
   private dragScrollTimer: ReturnType<typeof setInterval> | null = null
   private dragScrollLines = 0
@@ -149,6 +161,7 @@ export class SelectionController {
   extendFromAnchor(e: MouseEvent): void {
     if (!this.anchor) return
     this.selecting = true
+    this.pressAt = null
     // The drag handler tracks from `start` and rebuilds from `rectangular`, so
     // both must be set for the extend to follow the pointer.
     this.start = this.anchor
@@ -167,6 +180,7 @@ export class SelectionController {
    */
   resumeFrom(fixed: Point): void {
     this.selecting = true
+    this.pressAt = null
     this.start = fixed
     this.anchor = fixed
     this.rectangular = false
@@ -175,6 +189,7 @@ export class SelectionController {
   /** A fresh drag. Alt makes a column selection. */
   begin(e: MouseEvent): void {
     this.selecting = true
+    this.pressAt = { clientX: e.clientX, clientY: e.clientY }
     this.start = this.host.coords(e)
     this.anchor = this.start
     this.rectangular = e.altKey
@@ -190,6 +205,14 @@ export class SelectionController {
    */
   drag(e: MouseEvent): boolean {
     if (!this.selecting || !this.host.hasRenderer() || !this.start) return false
+    // A press that hasn't traveled the threshold is still a click, even if it
+    // crossed into the next cell. Once it has, it's a drag for good.
+    if (this.pressAt) {
+      const dx = e.clientX - this.pressAt.clientX
+      const dy = e.clientY - this.pressAt.clientY
+      if (dx * dx + dy * dy < DRAG_THRESHOLD_PX * DRAG_THRESHOLD_PX) return true
+      this.pressAt = null
+    }
     // A pointer still in the starting cell is a click, not a drag.
     const end = this.host.coords(e)
     const moved = end.x !== this.start.x || end.y !== this.start.y

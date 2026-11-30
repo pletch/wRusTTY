@@ -1748,7 +1748,10 @@ export function Terminal({
     const selectionListener = term.onSelectionChange(() => {
       if (!settingsRef.current.copyOnSelect) return
       const text = term.getSelection()
-      if (text) writeText(text).catch(() => {})
+      // Blank cells are never worth copying, and copying them would replace
+      // what the user meant to paste: a click that wobbles makes exactly that
+      // kind of selection.
+      if (text.trim()) writeText(text).catch(() => {})
     })
 
     // Mark mode copies via the engine; unconditional since Enter is explicit.

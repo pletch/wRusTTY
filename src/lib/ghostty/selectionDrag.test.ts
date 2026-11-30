@@ -112,6 +112,35 @@ describe('dragging out a selection', () => {
   })
 })
 
+describe('a click that wobbles', () => {
+  // Raw pixels, not cell centers: the point is a press right at a cell's edge.
+  const press = (type: string, clientX: number) =>
+    document.querySelector('canvas')!.dispatchEvent(
+      new MouseEvent(type, { bubbles: true, button: 0, buttons: 1, detail: 1, clientX, clientY: 10 }),
+    )
+
+  it('selects nothing when it crosses a cell edge by a pixel or two', async () => {
+    const { engine, selection } = await mounted()
+    // Cell 2 ends at x=30. A press at 29 that drifts to 31 is in cell 3, which
+    // used to be a two-cell selection, copied over the clipboard.
+    press('mousedown', 29)
+    press('mousemove', 31)
+    expect(selection()).toBeNull()
+    engine.unmount()
+  })
+
+  it('becomes a drag once it travels the threshold, and stays one', async () => {
+    const { engine, selection } = await mounted()
+    press('mousedown', 29)
+    press('mousemove', 34)
+    expect(selection()).toMatchObject({ start: { x: 2, y: 0 }, end: { x: 3, y: 0 } })
+    // Back within the threshold of the press, it's still a drag.
+    press('mousemove', 31)
+    expect(selection()).toMatchObject({ start: { x: 2, y: 0 }, end: { x: 3, y: 0 } })
+    engine.unmount()
+  })
+})
+
 describe('dragging past the edge of the pane', () => {
   it('keeps following the pointer once it has left the canvas', async () => {
     const { engine, selection, down, moveOutside } = await mounted()

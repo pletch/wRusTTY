@@ -11,6 +11,15 @@ release job publishes it as the GitHub release notes.
 
 ## [Unreleased]
 
+### Fixed
+
+- Pasting could put a couple of spaces at the prompt instead of what you
+  copied. A click that moved a pixel or two, such as the one that brings the
+  window forward, could cross into the next cell and select two blank cells,
+  and copy on select then put those blanks on the clipboard over what you had
+  copied. A press now has to travel 4 pixels before it starts a selection, and
+  copy on select no longer copies a selection that is only whitespace.
+
 ## [0.7.4] - 2026-11-29
 
 ### Fixed
