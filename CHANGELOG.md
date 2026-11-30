@@ -11,6 +11,8 @@ release job publishes it as the GitHub release notes.
 
 ## [Unreleased]
 
+## [0.7.5] - 2026-11-30
+
 ### Fixed
 
 - Pasting could put a couple of spaces at the prompt instead of what you
@@ -545,7 +547,8 @@ the encrypted credential vault, split panes, SFTP file browsing, PuTTY session
 and key import, and the Ghostty-based terminal. See the README for the full
 feature list.
 
-[Unreleased]: https://github.com/pletch/wRusTTY/compare/v0.7.4...HEAD
+[Unreleased]: https://github.com/pletch/wRusTTY/compare/v0.7.5...HEAD
+[0.7.5]: https://github.com/pletch/wRusTTY/compare/v0.7.4...v0.7.5
 [0.7.4]: https://github.com/pletch/wRusTTY/compare/v0.7.3...v0.7.4
 [0.7.3]: https://github.com/pletch/wRusTTY/compare/v0.7.2...v0.7.3
 [0.7.2]: https://github.com/pletch/wRusTTY/compare/v0.7.1...v0.7.2
