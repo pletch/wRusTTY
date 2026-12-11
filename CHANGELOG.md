@@ -11,6 +11,31 @@ release job publishes it as the GitHub release notes.
 
 ## [Unreleased]
 
+### Security
+
+- `curve25519-dalek` is updated to 5.1.0 for RUSTSEC-2026-0620, a bug in its
+  AVX-512 code. wRusTTY's builds never enable that code, so no shipped version
+  ran it.
+
+### Changed
+
+- The terminal engine is re-pinned to Ghostty `58deb5fb`, the libghostty-vt 1.1.0
+  release.
+
+### Fixed
+
+- With the bash shell-integration snippet, resizing a pane while a long
+  command is typed at the prompt no longer leaves copies of the command behind.
+  Each step of a window-edge drag used to leave one more, and they could write
+  over the output above the prompt.
+- `clear` on a macOS host clears the screen. The screen used to be pushed into
+  the scrollback that `clear` had just erased. Ctrl-L at a prompt still keeps
+  the earlier output in scrollback.
+- Several rare crashes and a hang in the terminal engine are fixed. They could
+  happen while resizing, scrolling, or inserting and deleting lines when the
+  screen held many hyperlinks or long combined characters, and the hang could
+  use memory until the app was closed.
+
 ## [0.7.5] - 2026-11-30
 
 ### Fixed

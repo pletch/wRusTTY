@@ -11,12 +11,12 @@ allowed to skip when it is absent — that is how they stay green on CI, which
 holds no comparison build — while the shipped binary never may.
 
 ```
-ghostty-org/ghostty @ 9fd1ebf21f04f81b0cc21ad28fcef91aa51b016f
+ghostty-org/ghostty @ 58deb5fb92503433c9da25047f9e7932b0ef1a2c
        + patches/ghostty-main-esc-k.patch   (#176; 24 lines, 2 files)
-SHA-256  fccc973b7b333a536ccaece5d79c7dd45c6cb85232f04354595f5f5eb3a71dc0
-Size     5,302,949 bytes
+SHA-256  129089b239c3c98ac7b717efc6c9a86cf1d62a41d57f9c0aed7f74705bdd63a0
+Size     5,468,007 bytes
 Built    Zig 0.17.1, -Demit-lib-vt=true -Dtarget=wasm32-freestanding -Doptimize=fast
-Exports  217 (214 functions) — the patch adds none
+Exports  219 (216 functions) — the patch adds none
 ```
 
 **This build is patched.** The unpatched build was not re-measured at this pin;
@@ -48,7 +48,7 @@ Rebuilding needs **Zig 0.17.1 on Linux or WSL** (native Windows hits a Zig
 mkdir ghostty-pin && cd ghostty-pin && git init -q .
 git config core.autocrlf false          # or the patch will not apply
 git remote add origin https://github.com/ghostty-org/ghostty.git
-git fetch -q --depth 1 origin 9fd1ebf21f04f81b0cc21ad28fcef91aa51b016f
+git fetch -q --depth 1 origin 58deb5fb92503433c9da25047f9e7932b0ef1a2c
 git checkout -q FETCH_HEAD
 
 git apply ../patches/ghostty-main-esc-k.patch

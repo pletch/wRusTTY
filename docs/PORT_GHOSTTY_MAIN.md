@@ -24,7 +24,7 @@ Three measurements, all in `tools/parse-probes/`, and one source check:
 ## The pin
 
 ```
-ghostty-org/ghostty @ 9fd1ebf21f04f81b0cc21ad28fcef91aa51b016f
+ghostty-org/ghostty @ 58deb5fb92503433c9da25047f9e7932b0ef1a2c
 ```
 
 Chosen deliberately, not merely "what was current":
@@ -34,14 +34,96 @@ Chosen deliberately, not merely "what was current":
   on Linux/WSL, so re-pinning is a deliberate act rather than a routine bump.
 
 `main`'s surface keeps moving — 187 exports when first measured, 202, then 201,
-180, 181, 189, 189, 190, 190, 190, 190, 196, 196, 214, 214, 214, **214 here** — so re-pin only with a reason and re-run
+180, 181, 189, 189, 190, 190, 190, 190, 196, 196, 214, 214, 214, 214, **216 here** — so re-pin only with a reason and re-run
 the checks when you do. From this pin on, upstream holds the C API to additions
 only (see below), so a re-pin should no longer move a number we already use. The long run of it going *down* was consolidation rather
 than a broken build (see the ABI breaks below); the steps back up were the
 search API at `492300ca`, `ghostty_osc_set` at `f9e82709`, and Kitty graphics
 image iteration at `8ef0ec12`.
 
-### Moving from `9ad3c422` (2026-11-20) to this pin
+### Moving from `9fd1ebf2` (2026-11-25) to this pin
+
+122 merges over two weeks, ending at the **libghostty-vt 1.1.0 release**:
+the `vt-1.1.0` tag, commit `58deb5fb`, which is `d515910ee` ("libghostty-vt
+v1.1.0") plus a typo fix in the release notes. The C API grew and nothing
+moved. Two exports were added (`ghostty_key_event_set_win32` and `_get_win32`,
+219 now), and `terminal.h` gained data keys and an encoder option we don't
+use yet. Built with Zig 0.17.1. The ESC k patch applied cleanly, and the suite
+passed against the new binary before anything here was touched, except the
+two integrity checks that are meant to fail. The binary reports `1.1.0`.
+
+**A Zig cache trap, found here.** The first build was of `d515910ee`, and the
+tag commit differs from it only in a file the build doesn't read. So building
+the tag served the cached artifact, byte-identical, still reporting
+`1.1.0-dev+d515910ee`. Even deleting `zig-out` and `.zig-cache` didn't help.
+It took clearing `~/.cache/zig/{o,h,z}` as well (not `p`, which holds the
+fetched packages) to get a real build of the tag. That build is 48 bytes
+smaller and reports `1.1.0`. When re-pinning to a commit whose sources match
+one already built, clear the global cache.
+
+Taken for:
+
+- **bash's redraw of a wrapped command (`ee9525019`).** Our bash snippet
+  sends `redraw=last`, so on a width change the terminal clears the prompt's
+  last line for readline to draw again. Readline finds that line's first row
+  by moving up the rows it took at the old width. Only the cursor's row was
+  cleared, so the rows above it reflowed on their own, the line no longer
+  took that many rows, and the redraw landed on top of them. Recording real
+  bash 5.2 with the snippet on a pty and replaying it into both binaries: on
+  the previous one, each one-column narrowing from 80 to 70 left another copy
+  of a 190-character command, which overwrote the output above it and spilled
+  into scrollback. Widening added more. On this one, every width showed one
+  prompt and one command. The snippet has sent `redraw=last` since 0.6.3, so
+  this was live. The redraw opt-in was tested with jumps of 20 columns or
+  more and a two-row command, which hid it.
+- **Clear while a command runs (`b3210e27a`).** ED 2 used to scroll the
+  screen into scrollback whenever the last non-blank row was a prompt. That
+  caught macOS `clear`, which erases the scrollback first, so the screen went
+  into the scrollback just erased. ED 2 now scrolls only at a prompt, not
+  after OSC 133;C. Ctrl-L at a prompt still keeps the output.
+- **Crashes and a hang with a full page.** These hit when a page's memory for
+  graphemes, hyperlinks or styles is full, and in our fast build each is a
+  trap that takes the pane's engine down, or worse:
+  - `983d59618` (#15463 family): many hyperlinks, then IL, DL or scrolling.
+  - `6127d17b6`: widening without reflow (the alternate screen) looped
+    forever, eating memory, when a row failed to copy.
+  - `cc975a401`, `83a98fa82`, `80d7a77c4` (#15441) and `55d44cc15` (#15443):
+    resize, clone and reflow failures.
+  - `966318548`: an out-of-bounds read in allocations over 64 chunks, which
+    upstream notes a crafted snapshot can reach. We restore snapshots on
+    reconnect.
+
+  None of these reproduced from VT input here. A brute-force run of IL, DL
+  and region scrolls over pages filled with distinct OSC 8 links was clean on
+  both binaries, because reaching a full hyperlink set that can't grow needs
+  page internals. Upstream's tests cover them.
+- **A restored snapshot keeps long graphemes (`da95e03be`),** such as a family
+  emoji, on a full page.
+
+`promptRedrawAndClear.test.ts` replays bash's recorded redraw bytes and the
+macOS `clear` sequence, and both fail on the previous binary. A third case
+checks that Ctrl-L at a prompt still keeps the output, which passes on both.
+
+Available but off unless we use it:
+
+- **win32-input-mode (mode 9001, `b295cbfc5`, `eab9d18bc`, `ba53121d5`).** The
+  key encoder can produce ConPTY's win32 key records, but only when
+  `GHOSTTY_KEY_ENCODER_OPT_WIN32_INPUT` is set, never automatically. ConPTY
+  sets 9001 unconditionally, while a program can ask the console for raw VT
+  input, which the terminal can't see. Our local panes are unchanged. Using
+  it is a project of its own.
+- **XTQMODKEYS replies (`5b21dd02e`), the remaining DECDSR status replies
+  (`9702d0f8b`),** and new terminal data for modifyOtherKeys state 2 and
+  XTSHIFTESCAPE (`45b9942a4`, `ed86457ec`).
+
+Inert here: triple-click line selection and click-to-move at a prompt (our
+selection is our own), Kitty images and drag and drop, the GTK
+accessibility work, MSVC linking, build and CI.
+
+The stripped binary grew **70,055 bytes** (1,323,825 -> 1,393,880), most of it
+the win32 key encoder and its layout tables.
+
+### Moving from `9ad3c422` (2026-11-20) to `9fd1ebf2`
 
 38 merges over five days. No ABI change: the header changes are
 documentation (the mouse encoder's last-cell behavior, the skin tone width
@@ -882,7 +964,7 @@ build and is not one. The default was corrected on 2026-08-14.
 
 ```sh
 git clone https://github.com/ghostty-org/ghostty.git
-cd ghostty && git checkout 9fd1ebf21f04f81b0cc21ad28fcef91aa51b016f
+cd ghostty && git checkout 58deb5fb92503433c9da25047f9e7932b0ef1a2c
 git apply ../patches/ghostty-main-esc-k.patch   # #176, the only carried fix
 zig build -Demit-lib-vt=true -Dtarget=wasm32-freestanding -Doptimize=fast
 # -> zig-out/bin/ghostty-vt.wasm
