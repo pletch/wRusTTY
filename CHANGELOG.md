@@ -11,6 +11,8 @@ release job publishes it as the GitHub release notes.
 
 ## [Unreleased]
 
+## [0.7.6] - 2026-12-11
+
 ### Security
 
 - `curve25519-dalek` is updated to 5.1.0 for RUSTSEC-2026-0620, a bug in its
@@ -572,7 +574,8 @@ the encrypted credential vault, split panes, SFTP file browsing, PuTTY session
 and key import, and the Ghostty-based terminal. See the README for the full
 feature list.
 
-[Unreleased]: https://github.com/pletch/wRusTTY/compare/v0.7.5...HEAD
+[Unreleased]: https://github.com/pletch/wRusTTY/compare/v0.7.6...HEAD
+[0.7.6]: https://github.com/pletch/wRusTTY/compare/v0.7.5...v0.7.6
 [0.7.5]: https://github.com/pletch/wRusTTY/compare/v0.7.4...v0.7.5
 [0.7.4]: https://github.com/pletch/wRusTTY/compare/v0.7.3...v0.7.4
 [0.7.3]: https://github.com/pletch/wRusTTY/compare/v0.7.2...v0.7.3
