@@ -18,6 +18,10 @@ release job publishes it as the GitHub release notes.
 - `curve25519-dalek` is updated to 5.1.0 for RUSTSEC-2026-0620, a bug in its
   AVX-512 code. wRusTTY's builds never enable that code, so no shipped version
   ran it.
+- `p521` is updated to 0.14.1 for RUSTSEC-2026-0662, which could leak a private
+  key used with its prehash signing calls; it comes in through SSH's P-521 key
+  support. `serde_json` is updated to 1.0.157 for RUSTSEC-2026-0649, -0650 and
+  -0659, including a stack overflow when parsing untrusted input.
 
 ### Changed
 
