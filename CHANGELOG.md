@@ -11,6 +11,8 @@ release job publishes it as the GitHub release notes.
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-16
+
 ### Added
 
 - The remote files panel can select several entries: Ctrl-click (Cmd on macOS)
@@ -591,7 +593,8 @@ the encrypted credential vault, split panes, SFTP file browsing, PuTTY session
 and key import, and the Ghostty-based terminal. See the README for the full
 feature list.
 
-[Unreleased]: https://github.com/pletch/wRusTTY/compare/v0.7.6...HEAD
+[Unreleased]: https://github.com/pletch/wRusTTY/compare/v0.8.0...HEAD
+[0.8.0]: https://github.com/pletch/wRusTTY/compare/v0.7.6...v0.8.0
 [0.7.6]: https://github.com/pletch/wRusTTY/compare/v0.7.5...v0.7.6
 [0.7.5]: https://github.com/pletch/wRusTTY/compare/v0.7.4...v0.7.5
 [0.7.4]: https://github.com/pletch/wRusTTY/compare/v0.7.3...v0.7.4
