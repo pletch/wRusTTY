@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from 'react'
 import { Channel } from '@tauri-apps/api/core'
 import { open as openDialog, save } from '@tauri-apps/plugin-dialog'
 import { writeText } from '@tauri-apps/plugin-clipboard-manager'
@@ -109,6 +109,8 @@ interface Transfer {
   /** The backend's transfer id, once it has one. */
   id: string | null
   name: string
+  /** Where it lands or comes from on the host; matches `transferStarted` to its row. */
+  remotePath: string
   direction: 'up' | 'down'
   transferred: number
   total: number
@@ -139,11 +141,16 @@ export function FilesPanel({ sessionId, startDir, reveal, editorCommand, onClose
   const [entries, setEntries] = useState<RemoteEntry[]>([])
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  // The entry a clicked path pointed at, until the listing changes.
-  const [selected, setSelected] = useState<string | null>(null)
+  // Selected entries, by name: a clicked path's target, or what was clicked here
+  // (Ctrl toggles, Shift extends). Cleared on changing directory.
+  const [selected, setSelected] = useState<ReadonlySet<string>>(() => new Set())
+  // The entry Shift extends from, and the one scrolled into view.
+  const [anchor, setAnchor] = useState<string | null>(null)
   // The reveal already acted on, so re-renders don't yank the listing back.
   const seenReveal = useRef<number | null>(reveal?.nonce ?? null)
   const selectedRef = useRef<HTMLLIElement | null>(null)
+  // Set when a listing arrives with an entry to reveal; a click needs no scroll.
+  const scrollToAnchor = useRef(false)
   // remotePath -> editId. Seeded from the backend on mount, since watches
   // outlive the panel.
   const [activeEdits, setActiveEdits] = useState<Record<string, string>>({})
@@ -287,19 +294,22 @@ export function FilesPanel({ sessionId, startDir, reveal, editorCommand, onClose
         // An explicit transfer. `transferStarted` carries the total and assigns
         // the row its id.
         case 'transferStarted': {
-          // Claims the first row still waiting for an id; this arrives before the
-          // command returns.
-          let claimed = false
-          setTransfers((list) =>
-            list.map((t) => {
-              if (t.id === event.transferId) return { ...t, total: event.total }
-              if (!claimed && t.id === null) {
-                claimed = true
-                return { ...t, id: event.transferId, total: event.total }
-              }
-              return t
-            }),
-          )
+          // This arrives before the command returns, so it claims the row waiting on
+          // the same remote path. Not just the first row waiting: several begun at
+          // once finish their stat in any order, and a crossed claim left rows
+          // stuck at 0 forever.
+          setTransfers((list) => {
+            if (list.some((t) => t.id === event.transferId)) {
+              return list.map((t) => (t.id === event.transferId ? { ...t, total: event.total } : t))
+            }
+            const waiting = list.findIndex(
+              (t) => t.id === null && t.remotePath === event.remotePath,
+            )
+            if (waiting < 0) return list
+            return list.map((t, i) =>
+              i === waiting ? { ...t, id: event.transferId, total: event.total } : t,
+            )
+          })
           break
         }
         case 'transferProgress':
@@ -389,8 +399,18 @@ export function FilesPanel({ sessionId, startDir, reveal, editorCommand, onClose
         return a.name.localeCompare(b.name)
       })
       setEntries(list)
+      // A refresh of the same directory (after a transfer, say) keeps the
+      // selection, less whatever is gone. Read before `setCwd` lands.
+      if (select === null && path === cwdRef.current) {
+        const names = new Set(list.map((e) => e.name))
+        setSelected((prev) => new Set([...prev].filter((n) => names.has(n))))
+        setAnchor((a) => (a !== null && names.has(a) ? a : null))
+      } else {
+        setSelected(new Set(select === null ? [] : [select]))
+        setAnchor(select)
+        scrollToAnchor.current = select !== null
+      }
       setCwd(path)
-      setSelected(select)
       return true
     } catch (err) {
       if (!quiet) setError(String(err))
@@ -457,10 +477,36 @@ export function FilesPanel({ sessionId, startDir, reveal, editorCommand, onClose
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [reveal])
 
-  // Scroll the selected entry into view.
+  // Scroll a revealed entry into view.
   useEffect(() => {
-    if (selected) selectedRef.current?.scrollIntoView({ block: 'nearest' })
-  }, [selected, entries])
+    if (!scrollToAnchor.current || !anchor) return
+    scrollToAnchor.current = false
+    selectedRef.current?.scrollIntoView({ block: 'nearest' })
+  }, [anchor, entries])
+
+  /** A desktop click on a row: select it alone, Ctrl/Cmd toggles it, Shift
+   *  selects the run from the anchor (adding to the rest with Ctrl too). */
+  function clickEntry(e: MouseEvent, name: string) {
+    if (e.shiftKey && anchor !== null) {
+      const from = entries.findIndex((x) => x.name === anchor)
+      const to = entries.findIndex((x) => x.name === name)
+      if (from >= 0 && to >= 0) {
+        const run = entries.slice(Math.min(from, to), Math.max(from, to) + 1).map((x) => x.name)
+        setSelected((prev) => new Set(e.ctrlKey || e.metaKey ? [...prev, ...run] : run))
+        return
+      }
+    }
+    if (e.ctrlKey || e.metaKey) {
+      setSelected((prev) => {
+        const next = new Set(prev)
+        if (!next.delete(name)) next.add(name)
+        return next
+      })
+    } else {
+      setSelected(new Set([name]))
+    }
+    setAnchor(name)
+  }
 
   /** Transfer row helpers: add before the id exists, claim it when it arrives,
    *  drop it if the call failed. Keyed by row key. */
@@ -583,6 +629,54 @@ export function FilesPanel({ sessionId, startDir, reveal, editorCommand, onClose
     void startDownload(remotePath, localPath, entry.name, entry.isDir ? 0 : entry.size, false)
   }
 
+  /** Downloads several selected entries into one local folder, asking once
+   *  before replacing anything already there. */
+  async function downloadMany(chosen: RemoteEntry[]) {
+    if (!cwd) return
+    let dir: string | string[] | null
+    try {
+      dir = await openDialog({ directory: true, title: `Download ${chosen.length} items into…` })
+    } catch (err) {
+      toast.error(`Could not open the dialog: ${String(err)}`)
+      return
+    }
+    if (typeof dir !== 'string') return
+    const local = chosen.map((entry) => `${dir}/${safeSuggestedName(entry.name)}`)
+
+    try {
+      const present = new Set(await sftp.localExisting(local))
+      const clashes = chosen.filter((_, i) => present.has(local[i]))
+      if (clashes.length > 0) {
+        const shown = clashes.slice(0, 8).map((e) => e.name)
+        if (clashes.length > shown.length) shown.push(`and ${clashes.length - shown.length} more`)
+        const ok = await confirm({
+          title:
+            clashes.length === 1
+              ? `Replace ${clashes[0].name}?`
+              : `Replace ${clashes.length} existing items?`,
+          body:
+            `Already in ${dir}: ${shown.join(', ')}. Each file is replaced only once its ` +
+            `download is whole; a folder is merged into.`,
+          confirmLabel: 'Replace',
+        })
+        if (!ok) return
+      }
+    } catch (err) {
+      toast.error(`Could not check ${dir}: ${String(err)}`)
+      return
+    }
+
+    chosen.forEach((entry, i) => {
+      void startDownload(
+        join(cwd, entry.name),
+        local[i],
+        entry.name,
+        entry.isDir ? 0 : entry.size,
+        false,
+      )
+    })
+  }
+
   /** Starts (or restarts) one download. `resume` is true from the Retry button,
    *  so a retry skips what already landed. */
   async function startDownload(
@@ -595,6 +689,7 @@ export function FilesPanel({ sessionId, startDir, reveal, editorCommand, onClose
     const key = addTransfer({
       id: null,
       name,
+      remotePath,
       direction: 'down',
       transferred: 0,
       total,
@@ -664,6 +759,7 @@ export function FilesPanel({ sessionId, startDir, reveal, editorCommand, onClose
     const key = addTransfer({
       id: null,
       name,
+      remotePath: join(remoteDir, name),
       direction: 'up',
       transferred: 0,
       total: 0,
@@ -786,11 +882,11 @@ export function FilesPanel({ sessionId, startDir, reveal, editorCommand, onClose
     }
   }
 
-  async function copyPath(entry: RemoteEntry) {
+  async function copyPath(chosen: RemoteEntry[]) {
     if (!cwd) return
     try {
-      await writeText(join(cwd, entry.name))
-      toast.info('Path copied')
+      await writeText(chosen.map((entry) => join(cwd, entry.name)).join('\n'))
+      toast.info(chosen.length === 1 ? 'Path copied' : `${chosen.length} paths copied`)
     } catch (err) {
       toast.error(String(err))
     }
@@ -822,6 +918,13 @@ export function FilesPanel({ sessionId, startDir, reveal, editorCommand, onClose
   // Registered after the panel's, so back and Escape reach these first.
   useDismissable(menu !== null, () => setMenu(null))
   useDismissable(isAndroid && naming !== null, () => setNaming(null))
+
+  // What the open menu acts on: the whole selection when it was opened inside
+  // one of several, in listing order.
+  const menuMany =
+    menu && selected.size > 1 && selected.has(menu.entry.name)
+      ? entries.filter((e) => selected.has(e.name))
+      : []
 
   // Placed by measuring, since which items it has depends on the row.
   const menuRef = useRef<HTMLDivElement>(null)
@@ -974,9 +1077,17 @@ export function FilesPanel({ sessionId, startDir, reveal, editorCommand, onClose
           return (
             <li
               key={entry.name}
-              ref={entry.name === selected ? selectedRef : undefined}
-              aria-selected={entry.name === selected || undefined}
+              ref={entry.name === anchor ? selectedRef : undefined}
+              aria-selected={selected.has(entry.name) || undefined}
               onDoubleClick={isAndroid ? undefined : () => open(entry)}
+              // Shift-click extends the selection, not a text highlight.
+              onMouseDown={
+                isAndroid
+                  ? undefined
+                  : (e) => {
+                      if (e.shiftKey) e.preventDefault()
+                    }
+              }
               // A tap on a phone. One that only closes the menu, or lands in a field
               // being typed in, isn't a request to open anything. A file goes to the save
               // picker, so a stray tap can still be backed out of.
@@ -985,17 +1096,25 @@ export function FilesPanel({ sessionId, startDir, reveal, editorCommand, onClose
                   ? () => {
                       if (!menu && !naming) void open(entry)
                     }
-                  : undefined
+                  : (e) => {
+                      // A click that only closes the menu leaves the selection alone.
+                      if (!menu) clickEntry(e, entry.name)
+                    }
               }
               onContextMenu={(e) => {
                 e.preventDefault()
+                // Right-clicking outside the selection acts on that entry alone.
+                if (!selected.has(entry.name)) {
+                  setSelected(new Set([entry.name]))
+                  setAnchor(entry.name)
+                }
                 setMenu({ entry, x: e.clientX, y: e.clientY })
               }}
               className={`flex cursor-default rounded px-2 ${ROW_PADDING} ${
                 isAndroid
                   ? 'select-none flex-col items-stretch gap-0.5 active:bg-chrome/10'
                   : 'items-center justify-between gap-2'
-              } ${entry.name === selected ? 'bg-sky-400/15' : 'hover:bg-chrome/5'}`}
+              } ${selected.has(entry.name) ? 'bg-sky-400/15' : 'hover:bg-chrome/5'}`}
             >
               <span className="flex min-w-0 flex-1 items-center gap-1.5 text-chrome/80">
                 {entry.isDir ? (
@@ -1175,7 +1294,28 @@ export function FilesPanel({ sessionId, startDir, reveal, editorCommand, onClose
         </div>
       )}
 
-      {menu && (
+      {menu && menuMany.length > 1 && (
+        // Right-clicked inside a selection of several: only what applies to all.
+        <div
+          ref={menuRef}
+          className={`animate-in fade-in zoom-in-95 fixed z-50 origin-top-left rounded-md border border-chrome/10 bg-surface py-1 text-chrome/80 shadow-xl duration-100 ${
+            isAndroid ? 'w-56 text-sm' : 'w-44 text-xs'
+          }`}
+          style={{ left: menu.x, top: menu.y }}
+        >
+          <button
+            className={menuItem}
+            onClick={() => void downloadMany(menuMany)}
+            title="Copy these files and folders into a local directory"
+          >
+            <Download size={MENU_ICON} /> Download {menuMany.length} items…
+          </button>
+          <button className={menuItem} onClick={() => copyPath(menuMany)}>
+            <ClipboardCopy size={MENU_ICON} /> Copy {menuMany.length} paths
+          </button>
+        </div>
+      )}
+      {menu && menuMany.length <= 1 && (
         // Fixed to the pointer, but inside the panel's subtree so its
         // click-away rule doesn't treat the menu as outside.
         <div
@@ -1220,7 +1360,7 @@ export function FilesPanel({ sessionId, startDir, reveal, editorCommand, onClose
               <Download size={MENU_ICON} /> Download…
             </button>
           )}
-          <button className={menuItem} onClick={() => copyPath(menu.entry)}>
+          <button className={menuItem} onClick={() => copyPath([menu.entry])}>
             <ClipboardCopy size={MENU_ICON} /> Copy path
           </button>
 

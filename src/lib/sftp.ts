@@ -152,6 +152,12 @@ export function exists(sessionId: string, path: string) {
   return invoke<boolean>('sftp_exists', { sessionId, path })
 }
 
+/** Which of these local paths already exist (desktop paths, not Android links),
+ *  to ask once before a download of several files replaces any. */
+export function localExisting(paths: string[]) {
+  return invoke<string[]>('sftp_local_existing', { paths })
+}
+
 /**
  * Starts an upload of a dropped file into `remoteDir`; the bytes follow via
  * `uploadChunk` (a dropped `File` has no path, since Tauri's native drag-drop

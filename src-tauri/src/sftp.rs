@@ -1108,6 +1108,19 @@ pub async fn sftp_exists(
         .map_err(|e| e.to_string())
 }
 
+/// Which of these local paths already exist, so a download of several files
+/// into one folder can ask once before replacing any.
+#[tauri::command]
+pub async fn sftp_local_existing(paths: Vec<String>) -> Vec<String> {
+    let mut found = Vec::new();
+    for path in paths {
+        if tokio::fs::try_exists(&path).await.unwrap_or(false) {
+            found.push(path);
+        }
+    }
+    found
+}
+
 /// Refuses to rename or delete a path an edit is watching: the watch's next
 /// save would silently recreate the old name.
 async fn refuse_if_being_edited(

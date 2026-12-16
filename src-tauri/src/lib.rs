@@ -155,6 +155,7 @@ pub fn run() {
             sftp::sftp_remote_identity,
             sftp::sftp_stop_watching,
             sftp::sftp_exists,
+            sftp::sftp_local_existing,
             sftp::sftp_upload_begin,
             sftp::sftp_upload_chunk,
             sftp::sftp_upload_finish,

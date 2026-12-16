@@ -11,6 +11,19 @@ release job publishes it as the GitHub release notes.
 
 ## [Unreleased]
 
+### Added
+
+- The remote files panel can select several entries: Ctrl-click (Cmd on macOS)
+  toggles one, and Shift-click selects a run. Right-clicking inside the
+  selection offers **Download N items…** into one local folder, asking once
+  before replacing anything already there, and **Copy N paths**.
+
+### Fixed
+
+- Several downloads started in quick succession no longer leave rows stuck at
+  "0 B of …". Each progress row now matches its own file. Before, a row could
+  take another download's id, so it never saw its progress or its completion.
+
 ## [0.7.6] - 2026-12-11
 
 ### Security
