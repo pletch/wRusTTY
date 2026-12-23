@@ -17,6 +17,13 @@ release job publishes it as the GitHub release notes.
 
 ### Fixed
 
+- The mouse wheel no longer turns sluggish over programs that report the
+  mouse, like Claude Code's fullscreen view, vim or htop, in a window that has
+  been open a long time. They get one report per notch of travel rather than
+  one per wheel event, which a busy window merges. A touchpad's small steps
+  add up to notches instead of each sending a report.
+- Shift+wheel on Windows scrolls scrollback reliably. Windows delivers it
+  sideways, and only the vertical part was read, so most of it was lost.
 - A program that switches the terminal between 80 and 132 columns (DECCOLM),
   as some network gear menus and serial console tools do, no longer leaves
   the terminal at a width the pane isn't. The screen is still cleared, as it

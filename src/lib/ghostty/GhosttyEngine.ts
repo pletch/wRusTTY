@@ -330,8 +330,12 @@ export class GhosttyEngine implements TerminalEngine {
   private readonly mouse: MouseReporter
   /** Scrollback depth as of the last frame, for keeping a scrolled view still. */
   private lastScrollbackCount = 0
-  /** Wheel travel short of a whole line, carried to the next event. */
-  private wheelRemainder = 0
+  /**
+   * Wheel travel short of a whole line, carried to the next event: one for
+   * scrollback, and one per axis for wheel reports, so a fraction owed to one
+   * never pays out on another.
+   */
+  private wheelRemainder = { scroll: 0, reportY: 0, reportX: 0 }
   private touchScroller: TouchScroller | null = null
   private touchPinch: TouchPinch | null = null
   private onPinchFontSizeHandlers = new Set<(size: number | null) => void>()
@@ -1243,14 +1247,20 @@ export class GhosttyEngine implements TerminalEngine {
     this.container.appendChild(this.canvas)
 
     this.canvas.addEventListener('wheel', (e) => {
-      // Programs with mouse reporting get the wheel as buttons 4/5.
+      // Programs with mouse reporting get the wheel as buttons 4/5, one report
+      // per notch of travel rather than one per event. A busy page has the
+      // webview merge a quick spin into fewer, larger events, and counting
+      // events then dropped reports: a long-running window's Claude Code
+      // scrolled sluggishly while scrollback, which goes by distance, didn't.
       if (this.mouse.tracking() && !e.shiftKey) {
         e.preventDefault()
         // Report whichever axis dominates.
         if (Math.abs(e.deltaX) > Math.abs(e.deltaY)) {
-          this.mouse.reportWheelHorizontal(e, e.deltaX < 0)
+          const n = this.wheelSteps('reportX', e.deltaX, e.deltaMode, 'notch')
+          for (let i = 0; i < Math.abs(n); i++) this.mouse.reportWheelHorizontal(e, n < 0)
         } else {
-          this.mouse.reportWheel(e, e.deltaY < 0)
+          const n = this.wheelSteps('reportY', e.deltaY, e.deltaMode, 'notch')
+          for (let i = 0; i < Math.abs(n); i++) this.mouse.reportWheel(e, n < 0)
         }
         return
       }
@@ -1258,20 +1268,11 @@ export class GhosttyEngine implements TerminalEngine {
       const isAlt = this.wasm && this.wasm.exports.ghostty_terminal_is_alternate_screen(this.termPtr) !== 0
       if (isAlt) return
       e.preventDefault()
-      let lines = e.deltaY
-      if (e.deltaMode === WheelEvent.DOM_DELTA_PIXEL) {
-        lines = e.deltaY / 20
-      } else if (e.deltaMode === WheelEvent.DOM_DELTA_PAGE) {
-        lines = e.deltaY * this._rows
-      }
-      // A precision touchpad sends a stream of few-pixel steps. Rounding each
-      // up to a line scrolled a gentle swipe far faster than the finger moved,
-      // so the fractions are carried instead. A reversal starts afresh, or the
-      // first stretch back would only pay off what was left over.
-      if (Math.sign(lines) !== Math.sign(this.wheelRemainder)) this.wheelRemainder = 0
-      this.wheelRemainder += lines
-      const whole = Math.trunc(this.wheelRemainder)
-      this.wheelRemainder -= whole
+      // Windows turns Shift+wheel sideways: the travel arrives as deltaX with
+      // deltaY zero, so Shift+wheel, the way past a program grabbing the
+      // mouse, mostly did nothing. Scrollback has no horizontal axis to lose.
+      const delta = e.shiftKey && e.deltaY === 0 ? e.deltaX : e.deltaY
+      const whole = this.wheelSteps('scroll', delta, e.deltaMode, 'line')
       if (whole !== 0) this.scrollLines(whole)
     }, { passive: false })
 
@@ -1876,6 +1877,43 @@ export class GhosttyEngine implements TerminalEngine {
   }
   
   refresh(_start: number, _end: number): void {}
+
+  /**
+   * A wheel event's travel in whole steps, the rest carried in `which`: lines
+   * of scrollback (five a notch), or notches, one wheel report each. A
+   * Windows notch is 100px, or three lines where the delta comes in lines.
+   *
+   * A precision touchpad sends a stream of few-pixel steps; rounding each up
+   * to a step moved a gentle swipe far faster than the finger, so the
+   * fractions are carried instead. A reversal starts afresh, or the first
+   * stretch back would only pay off what was left over.
+   */
+  private wheelSteps(
+    which: 'scroll' | 'reportY' | 'reportX',
+    delta: number,
+    mode: number,
+    unit: 'line' | 'notch',
+  ): number {
+    let lines = delta
+    if (mode === WheelEvent.DOM_DELTA_PIXEL) {
+      lines = delta / 20
+    } else if (mode === WheelEvent.DOM_DELTA_PAGE) {
+      lines = delta * this._rows
+    }
+    let steps = lines
+    if (unit === 'notch') {
+      steps =
+        mode === WheelEvent.DOM_DELTA_PIXEL ? delta / 100 : mode === WheelEvent.DOM_DELTA_LINE ? delta / 3 : lines / 5
+    }
+    const r = this.wheelRemainder
+    if (Math.sign(steps) !== Math.sign(r[which])) r[which] = 0
+    r[which] += steps
+    // A run of fractions can sum to a hair under a whole step, which would
+    // owe a notch's report to the next event.
+    const whole = Math.trunc(r[which] + Math.sign(r[which]) * 1e-9)
+    r[which] -= whole
+    return whole
+  }
 
   private onAlternateScreen(): boolean {
     return !!this.wasm && this.wasm.exports.ghostty_terminal_is_alternate_screen(this.termPtr) !== 0

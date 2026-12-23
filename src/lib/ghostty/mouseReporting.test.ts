@@ -127,8 +127,9 @@ describe('mouse reporting, from the canvas to the wire', () => {
   it('reports the wheel as a button, which is how a pager scrolls', async () => {
     const { engine, sent, wheel } = await mounted()
     engine.write('\x1b[?1000h\x1b[?1006h')
-    wheel(-1)
-    wheel(1)
+    // A Windows notch each way.
+    wheel(-100)
+    wheel(100)
     expect(sent).toEqual(['\x1b[<64;2;2M', '\x1b[<65;2;2M'])
     engine.unmount()
   })
@@ -136,10 +137,30 @@ describe('mouse reporting, from the canvas to the wire', () => {
   it('reports a horizontal wheel on its own buttons', async () => {
     const { engine, sent, wheelX } = await mounted()
     engine.write('\x1b[?1000h\x1b[?1006h')
-    wheelX(-1)
-    wheelX(1)
+    wheelX(-100)
+    wheelX(100)
     // 66 and 67. A trackpad sends both axes; the dominant one is reported.
     expect(sent).toEqual(['\x1b[<66;2;2M', '\x1b[<67;2;2M'])
+    engine.unmount()
+  })
+
+  it('reports every notch of a spin the webview merged into one event', async () => {
+    const { engine, sent, wheel } = await mounted()
+    engine.write('\x1b[?1000h\x1b[?1006h')
+    // A busy page gets a quick spin as fewer, larger events. Counting events
+    // sent one report for these three notches. All three must reach the wire:
+    // identical reports at one spot are not motion to deduplicate.
+    wheel(-300)
+    expect(sent).toEqual(Array(3).fill('\x1b[<64;2;2M'))
+    engine.unmount()
+  })
+
+  it('carries a touchpad swipe into reports instead of one per step', async () => {
+    const { engine, sent, wheel } = await mounted()
+    engine.write('\x1b[?1000h\x1b[?1006h')
+    // Fifty 4px steps are 200px, two notches; a report per step would be fifty.
+    for (let i = 0; i < 50; i++) wheel(4)
+    expect(sent).toEqual(Array(2).fill('\x1b[<65;2;2M'))
     engine.unmount()
   })
 
@@ -288,6 +309,19 @@ describe('the wheel over scrollback', () => {
   it('still scrolls a mouse notch five lines', async () => {
     const { engine, wheel, bottom } = await scrolledBack()
     wheel(-100)
+    expect(bottom - engine.viewportY).toBe(5)
+    engine.unmount()
+  })
+
+  it('scrolls on Shift+wheel, which Windows delivers sideways', async () => {
+    const { engine, container, bottom } = await scrolledBack()
+    engine.write('\x1b[?1000h\x1b[?1006h')
+    const canvas = container.querySelector('canvas')!
+    // Shift is the way past a program grabbing the mouse, and WebView2 hands
+    // over the notch as deltaX with deltaY zero.
+    canvas.dispatchEvent(
+      new WheelEvent('wheel', { clientX: 15, clientY: 25, deltaX: -100, shiftKey: true, bubbles: true, cancelable: true }),
+    )
     expect(bottom - engine.viewportY).toBe(5)
     engine.unmount()
   })
