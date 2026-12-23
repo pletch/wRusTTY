@@ -11,6 +11,8 @@ release job publishes it as the GitHub release notes.
 
 ## [Unreleased]
 
+## [0.8.1] - 2026-12-23
+
 ### Changed
 
 - The terminal engine is re-pinned to Ghostty `3b9972e4`.
@@ -614,7 +616,8 @@ the encrypted credential vault, split panes, SFTP file browsing, PuTTY session
 and key import, and the Ghostty-based terminal. See the README for the full
 feature list.
 
-[Unreleased]: https://github.com/pletch/wRusTTY/compare/v0.8.0...HEAD
+[Unreleased]: https://github.com/pletch/wRusTTY/compare/v0.8.1...HEAD
+[0.8.1]: https://github.com/pletch/wRusTTY/compare/v0.8.0...v0.8.1
 [0.8.0]: https://github.com/pletch/wRusTTY/compare/v0.7.6...v0.8.0
 [0.7.6]: https://github.com/pletch/wRusTTY/compare/v0.7.5...v0.7.6
 [0.7.5]: https://github.com/pletch/wRusTTY/compare/v0.7.4...v0.7.5
