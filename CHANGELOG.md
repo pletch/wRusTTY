@@ -20,6 +20,11 @@ release job publishes it as the GitHub release notes.
 
 ### Fixed
 
+- Download and upload progress in the remote files panel moves and clears
+  again. After the panel's first transfer finished, every later one sat at
+  "0 B of …" and never went away, even though the files arrived, and a
+  multi-file download showed it at once. The notices for saving an edited file
+  went through the same channel, and could be lost the same way.
 - File handles are released when a transfer or listing ends, including when a
   listing fails, rather than left open on the server.
 - An SFTP request sent after the connection's read side stopped fails rather

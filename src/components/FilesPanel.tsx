@@ -178,8 +178,7 @@ export function FilesPanel({ sessionId, startDir, reveal, editorCommand, onClose
   // submit again against stale state.
   const namingRef = useRef<typeof naming>(null)
   namingRef.current = naming
-  const channelRef = useRef<Channel<SftpEvent> | null>(null)
-  // Read inside the once-built channel callback.
+  // Read inside channel callbacks, which outlive the render that built them.
   const cwdRef = useRef<string | null>(null)
   cwdRef.current = cwd
   const elevatedRef = useRef<Record<string, boolean>>({})
@@ -195,8 +194,15 @@ export function FilesPanel({ sessionId, startDir, reveal, editorCommand, onClose
     return ` — ${owner}${group !== null ? `:${group}` : ''}`
   }
 
-  function getChannel(): Channel<SftpEvent> {
-    if (channelRef.current) return channelRef.current
+  /**
+   * A new channel for one command. Never share one between commands: the
+   * Rust side numbers each command's messages from 0 and the JS side delivers
+   * them in that order, so a second command's messages queue behind indices
+   * already used, and the first command's end marker unregisters the callback
+   * for good. Every transfer after the panel's first then went unheard, its row
+   * stuck at "0 B of" and never cleared.
+   */
+  function newChannel(): Channel<SftpEvent> {
     const channel = new Channel<SftpEvent>()
     channel.onmessage = (event) => {
       switch (event.type) {
@@ -224,10 +230,10 @@ export function FilesPanel({ sessionId, startDir, reveal, editorCommand, onClose
               .then(async (ok) => {
                 if (!ok) return
                 try {
-                  await sftp.elevateEdit(event.editId, getChannel())
+                  await sftp.elevateEdit(event.editId, newChannel())
                   setElevatedEdits((prev) => ({ ...prev, [event.remotePath]: true }))
                   // Save separately so the conflict check still runs.
-                  await sftp.saveEdit(event.editId, false, getChannel())
+                  await sftp.saveEdit(event.editId, false, newChannel())
                 } catch (err) {
                   toast.error(String(err))
                 }
@@ -279,7 +285,7 @@ export function FilesPanel({ sessionId, startDir, reveal, editorCommand, onClose
             .then((ok) => {
               if (!ok) return
               void sftp
-                .saveEdit(event.editId, true, getChannel())
+                .saveEdit(event.editId, true, newChannel())
                 .catch((err) => toast.error(String(err)))
             })
           break
@@ -378,7 +384,6 @@ export function FilesPanel({ sessionId, startDir, reveal, editorCommand, onClose
           break
       }
     }
-    channelRef.current = channel
     return channel
   }
 
@@ -544,7 +549,7 @@ export function FilesPanel({ sessionId, startDir, reveal, editorCommand, onClose
     }
     try {
       toast.info(`Opening ${entry.name}`)
-      const editId = await sftp.editFile(sessionId, path, editorCommand, getChannel())
+      const editId = await sftp.editFile(sessionId, path, editorCommand, newChannel())
       setActiveEdits((prev) => ({ ...prev, [path]: editId }))
     } catch (err) {
       // Offer root only once the host actually refused.
@@ -578,7 +583,7 @@ export function FilesPanel({ sessionId, startDir, reveal, editorCommand, onClose
     try {
       // Distinct from "Opening x", so it's clear the elevated path was taken.
       toast.info(`Opening ${basename(path)} as root`)
-      const editId = await sftp.editFile(sessionId, path, editorCommand, getChannel(), true)
+      const editId = await sftp.editFile(sessionId, path, editorCommand, newChannel(), true)
       setActiveEdits((prev) => ({ ...prev, [path]: editId }))
       setElevatedEdits((prev) => ({ ...prev, [path]: true }))
     } catch (err) {
@@ -597,7 +602,7 @@ export function FilesPanel({ sessionId, startDir, reveal, editorCommand, onClose
       })
       if (!ok) return
       try {
-        const editId = await sftp.editFile(sessionId, path, editorCommand, getChannel())
+        const editId = await sftp.editFile(sessionId, path, editorCommand, newChannel())
         setActiveEdits((prev) => ({ ...prev, [path]: editId }))
       } catch (plainErr) {
         toast.error(String(plainErr))
@@ -696,7 +701,7 @@ export function FilesPanel({ sessionId, startDir, reveal, editorCommand, onClose
       restart: () => void startDownload(remotePath, localPath, name, total, true),
     })
     try {
-      const id = await sftp.downloadBegin(sessionId, remotePath, localPath, resume, getChannel())
+      const id = await sftp.downloadBegin(sessionId, remotePath, localPath, resume, newChannel())
       claimTransfer(key, id)
     } catch (err) {
       dropTransfer(key)
@@ -772,7 +777,7 @@ export function FilesPanel({ sessionId, startDir, reveal, editorCommand, onClose
         localPath,
         overwrite,
         resume,
-        getChannel(),
+        newChannel(),
       )
       claimTransfer(key, id)
     } catch (err) {
