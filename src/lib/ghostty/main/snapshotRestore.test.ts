@@ -423,7 +423,9 @@ describe('a restored terminal', () => {
         throw new Error(`differs when cut at byte ${cut}`, { cause: e })
       }
     }
-  })
+    // A snapshot and restore at every byte: about a second alone, but past the
+    // default 5 s when the whole suite is running beside it.
+  }, 30_000)
 
   it('still scrolls before clearing when the cursor was in shell input', () => {
     // Upstream's `ce920296c8` scenario: OSC 133;B with no row marked as a prompt
