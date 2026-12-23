@@ -20,16 +20,16 @@
  * honest source.
  */
 export const GHOSTTY_PIN = {
-  /** The branch the pin is on. ghostty `main` at the `vt-1.1.0` tag, the
-   *  libghostty-vt 1.1.0 release (it reports 1.1.0). */
+  /** The branch the pin is on. ghostty `main` just past the `vt-1.1.0` tag
+   *  of libghostty-vt (it reports 1.1.1-dev), with the same C API. */
   upstream: 'main',
-  commit: '58deb5fb92503433c9da25047f9e7932b0ef1a2c',
+  commit: '3b9972e41e7644502d808d324c3ba61697d490cd',
   /** Carried on top of the pin — see `patches/ghostty-main-esc-k.patch`. Worth
    *  showing: it changes parser behavior, so "ghostty at <commit>" alone would
    *  not reproduce what the user is running. */
   patch: 'ghostty-main-esc-k.patch (#176)',
-  sha256: '08439c1840ae5d8c1d55a2466f937d2e1c6fe44f0ceaf9385fa214f32ecaec06',
-  bytes: 1_393_880,
+  sha256: '399778f9036473e9f34fd4c5f25a490e5a8b45a3ce61bf77ccde7f562ff32b67',
+  bytes: 1_394_700,
   zig: '0.17.1',
   buildFlags: '-Demit-lib-vt=true -Dtarget=wasm32-freestanding -Doptimize=fast',
 } as const

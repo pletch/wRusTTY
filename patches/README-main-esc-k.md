@@ -4,7 +4,7 @@ The **only** fix we still carry against ghostty `main`, and the whole residual
 patch burden of the port: 24 lines across two files, against the 1,648 lines of
 `ghostty-131-wasm-api.patch` that the v1.3.1 build needs.
 
-Applies cleanly to the port's pin, `58deb5fb92503433c9da25047f9e7932b0ef1a2c`.
+Applies cleanly to the port's pin, `3b9972e41e7644502d808d324c3ba61697d490cd`.
 
 ```sh
 git apply ../patches/ghostty-main-esc-k.patch

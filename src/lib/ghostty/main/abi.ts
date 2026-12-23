@@ -2,9 +2,9 @@
  * The ghostty `main` C ABI, as constants and types; see
  * `docs/PORT_GHOSTTY_MAIN.md`.
  *
- * Pinned to ghostty-org/ghostty @ 58deb5fb92503433c9da25047f9e7932b0ef1a2c,
- * the `vt-1.1.0` release of libghostty-vt, whose C API is the stable `vt-1.0.0`
- * one plus additions: upstream CI fails any change to it that isn't an addition. Values are exercised
+ * Pinned to ghostty-org/ghostty @ 3b9972e41e7644502d808d324c3ba61697d490cd,
+ * libghostty-vt 1.1.1-dev, just past the `vt-1.1.0` release, whose C API is
+ * the stable `vt-1.0.0` one plus additions: upstream CI fails any change to it that isn't an addition. Values are exercised
  * against the binary by `main/abi.parity.test.ts`, and every struct layout and
  * enum value here is checked against the binary's own manifest by
  * `main/abi.manifest.test.ts`, so a re-pin that moves one fails with both

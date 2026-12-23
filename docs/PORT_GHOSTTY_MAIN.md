@@ -24,7 +24,7 @@ Three measurements, all in `tools/parse-probes/`, and one source check:
 ## The pin
 
 ```
-ghostty-org/ghostty @ 58deb5fb92503433c9da25047f9e7932b0ef1a2c
+ghostty-org/ghostty @ 3b9972e41e7644502d808d324c3ba61697d490cd
 ```
 
 Chosen deliberately, not merely "what was current":
@@ -34,14 +34,64 @@ Chosen deliberately, not merely "what was current":
   on Linux/WSL, so re-pinning is a deliberate act rather than a routine bump.
 
 `main`'s surface keeps moving — 187 exports when first measured, 202, then 201,
-180, 181, 189, 189, 190, 190, 190, 190, 196, 196, 214, 214, 214, 214, **216 here** — so re-pin only with a reason and re-run
+180, 181, 189, 189, 190, 190, 190, 190, 196, 196, 214, 214, 214, 214, 216, **216 here** — so re-pin only with a reason and re-run
 the checks when you do. From this pin on, upstream holds the C API to additions
 only (see below), so a re-pin should no longer move a number we already use. The long run of it going *down* was consolidation rather
 than a broken build (see the ABI breaks below); the steps back up were the
 search API at `492300ca`, `ghostty_osc_set` at `f9e82709`, and Kitty graphics
 image iteration at `8ef0ec12`.
 
-### Moving from `9fd1ebf2` (2026-11-25) to this pin
+### Moving from `58deb5fb` (2026-12-10) to this pin
+
+45 merges past the libghostty-vt 1.1.0 release, on `main` again, which now
+reports `1.1.1-dev`. No ABI change: `terminal.h` only documents that the
+window-resize callback now also receives DECCOLM, and the exports are the same
+219. Built with Zig 0.17.1. It was a fresh build: the sources differ from any
+cached build, and the binary reports `1.1.1-dev+3b9972e41`. The ESC k patch
+applied cleanly, and the suite passed against the new binary before anything
+here was touched, except the two integrity checks that are meant to fail.
+
+Taken for:
+
+- **DECCOLM no longer resizes the grid (`567eb0601`, `7a40eebdb`).** With mode
+  40 on, `CSI ? 3 h` and `l` set the grid to 132 and 80 columns directly. We
+  never resize on DECCOLM, so the grid disagreed with our canvas and with the
+  remote PTY until the pane next changed size. DECCOLM is now a window resize
+  request on `GHOSTTY_TERMINAL_OPT_RESIZE_WINDOW`, the same path as CSI 8 t,
+  and we don't install that callback, so the grid keeps the pane's width.
+  With mode 40 on, it still clears the screen, resets the margins and homes
+  the cursor, as xterm does. It's sent mostly by older software: network gear
+  menus, vttest and some serial console tools. This is upstream's answer to
+  DECCOLM discussion #14540.
+- **Entering the alternate screen with the primary pen (`d198135a3`).** Mode
+  1049 erased the alt screen with that screen's own cursor, which still held
+  the colors the previous full-screen program left set. The next program
+  started on that background. The erase copies the primary cursor first now,
+  as xterm does. The same range erases protected cells on a screen switch
+  (`176823e54`) and falls back to the default style when copying the cursor
+  runs out of memory. Before, it went back to a style that had already been
+  released.
+- **A reflow crash at a full capacity (`078c188f0`, #15464).** Growing a
+  hyperlink set, style set or map to its maximum could add no room, since the
+  layout rounds to a power of two, and the retried write then hit
+  `unreachable` in `writeCell`. It now reports OutOfSpace, and the row moves
+  to a new page.
+
+`deccolmAndAltScreen.test.ts` covers DECCOLM and the alt screen colors, and
+both fail on the previous binary. A third case checks that DECCOLM still
+clears and homes, which passes on both.
+
+Probably inert: about eight Kitty image fixes. They free anonymous images
+when they leave history, are orphaned or lose their last placement; free
+unplaced images on ED 3; and check the storage limit before decoding. The
+engine stores Kitty images it is sent even though we don't draw them, so
+these bound memory for a program that sends them. Inert here: the blocking
+queue and `std.Io` condition changes (threaded search only), 32-bit Linux
+`llseek`, color schemes and CI.
+
+The stripped binary grew **820 bytes** (1,393,880 -> 1,394,700).
+
+### Moving from `9fd1ebf2` (2026-11-25) to `58deb5fb`
 
 122 merges over two weeks, ending at the **libghostty-vt 1.1.0 release**:
 the `vt-1.1.0` tag, commit `58deb5fb`, which is `d515910ee` ("libghostty-vt
@@ -964,7 +1014,7 @@ build and is not one. The default was corrected on 2026-08-14.
 
 ```sh
 git clone https://github.com/ghostty-org/ghostty.git
-cd ghostty && git checkout 58deb5fb92503433c9da25047f9e7932b0ef1a2c
+cd ghostty && git checkout 3b9972e41e7644502d808d324c3ba61697d490cd
 git apply ../patches/ghostty-main-esc-k.patch   # #176, the only carried fix
 zig build -Demit-lib-vt=true -Dtarget=wasm32-freestanding -Doptimize=fast
 # -> zig-out/bin/ghostty-vt.wasm

@@ -11,10 +11,10 @@ allowed to skip when it is absent — that is how they stay green on CI, which
 holds no comparison build — while the shipped binary never may.
 
 ```
-ghostty-org/ghostty @ 58deb5fb92503433c9da25047f9e7932b0ef1a2c
+ghostty-org/ghostty @ 3b9972e41e7644502d808d324c3ba61697d490cd
        + patches/ghostty-main-esc-k.patch   (#176; 24 lines, 2 files)
-SHA-256  129089b239c3c98ac7b717efc6c9a86cf1d62a41d57f9c0aed7f74705bdd63a0
-Size     5,468,007 bytes
+SHA-256  5a4c80c5b5f5e273b9b02539b7965b04d33fd0bec9455ba505acc2843ea0b9ef
+Size     5,469,999 bytes
 Built    Zig 0.17.1, -Demit-lib-vt=true -Dtarget=wasm32-freestanding -Doptimize=fast
 Exports  219 (216 functions) — the patch adds none
 ```
@@ -48,7 +48,7 @@ Rebuilding needs **Zig 0.17.1 on Linux or WSL** (native Windows hits a Zig
 mkdir ghostty-pin && cd ghostty-pin && git init -q .
 git config core.autocrlf false          # or the patch will not apply
 git remote add origin https://github.com/ghostty-org/ghostty.git
-git fetch -q --depth 1 origin 58deb5fb92503433c9da25047f9e7932b0ef1a2c
+git fetch -q --depth 1 origin 3b9972e41e7644502d808d324c3ba61697d490cd
 git checkout -q FETCH_HEAD
 
 git apply ../patches/ghostty-main-esc-k.patch

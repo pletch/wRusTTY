@@ -11,6 +11,20 @@ release job publishes it as the GitHub release notes.
 
 ## [Unreleased]
 
+### Changed
+
+- The terminal engine is re-pinned to Ghostty `3b9972e4`.
+
+### Fixed
+
+- A program that switches the terminal between 80 and 132 columns (DECCOLM),
+  as some network gear menus and serial console tools do, no longer leaves
+  the terminal at a width the pane isn't. The screen is still cleared, as it
+  is in xterm.
+- A full-screen program like vim or less no longer starts on the background
+  color the previous one left set.
+- A rare crash while resizing a pane that holds many hyperlinks is fixed.
+
 ## [0.8.0] - 2026-12-16
 
 ### Added

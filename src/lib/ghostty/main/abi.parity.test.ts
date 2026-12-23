@@ -17,7 +17,7 @@ import * as abi from './abi'
  *   GHOSTTY_MAIN_WASM=/path/to/ghostty-vt.wasm npx vitest run abi.parity
  *
  * Build it from the pin in `docs/PORT_GHOSTTY_MAIN.md`
- * (58deb5fb92503433c9da25047f9e7932b0ef1a2c) with Zig 0.17.1.
+ * (3b9972e41e7644502d808d324c3ba61697d490cd) with Zig 0.17.1.
  */
 
 const here = dirname(fileURLToPath(import.meta.url))

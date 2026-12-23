@@ -11,9 +11,9 @@ comparison oracle.
 ## The expected artifact
 
 ```text
-SHA-256  08439c1840ae5d8c1d55a2466f937d2e1c6fe44f0ceaf9385fa214f32ecaec06
-Size     1,393,880 bytes
-Source   ghostty-org/ghostty @ 58deb5fb92503433c9da25047f9e7932b0ef1a2c
+SHA-256  399778f9036473e9f34fd4c5f25a490e5a8b45a3ce61bf77ccde7f562ff32b67
+Size     1,394,700 bytes
+Source   ghostty-org/ghostty @ 3b9972e41e7644502d808d324c3ba61697d490cd
          + patches/ghostty-main-esc-k.patch   (#176; 24 lines, 2 files)
 Built    Zig 0.17.1, -Demit-lib-vt=true -Dtarget=wasm32-freestanding -Doptimize=fast
 Then     node tools/strip-wasm-debug.mjs (see below) — this is the POST-strip hash
@@ -51,7 +51,7 @@ unicode table generator. Build under `~`, not `/mnt/c`.
 mkdir ghostty-pin && cd ghostty-pin && git init -q .
 git config core.autocrlf false          # or the patch will not apply
 git remote add origin https://github.com/ghostty-org/ghostty.git
-git fetch -q --depth 1 origin 58deb5fb92503433c9da25047f9e7932b0ef1a2c
+git fetch -q --depth 1 origin 3b9972e41e7644502d808d324c3ba61697d490cd
 git checkout -q FETCH_HEAD
 git apply ../patches/ghostty-main-esc-k.patch
 zig build -Demit-lib-vt=true -Dtarget=wasm32-freestanding -Doptimize=fast
