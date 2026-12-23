@@ -11,6 +11,30 @@ release job publishes it as the GitHub release notes.
 
 ## [Unreleased]
 
+### Changed
+
+- The remote files panel's SFTP library is updated from 2.3 to 4.0. Downloads
+  keep several reads in flight instead of waiting out one round trip per chunk,
+  which is faster on a distant server, and a very large directory lists in
+  linear time, in the order the server sends it.
+
+### Fixed
+
+- File handles are released when a transfer or listing ends, including when a
+  listing fails, rather than left open on the server.
+- An SFTP request sent after the connection's read side stopped fails rather
+  than waiting forever, and a request's timeout is counted from when it was
+  actually sent.
+- A server reply with a status code the library didn't know no longer ends the
+  file panel's session, and servers that send extended attributes are read
+  correctly. File types are decoded as the protocol defines them, so an entry
+  is no longer shown as the wrong kind.
+
+### Security
+
+- A server can no longer make the file panel allocate an arbitrarily large
+  packet.
+
 ## [0.8.1] - 2026-12-23
 
 ### Changed
