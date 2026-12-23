@@ -7215,7 +7215,7 @@ dependencies = [
 
 [[package]]
 name = "wr-core"
-version = "0.8.1"
+version = "0.8.2"
 dependencies = [
  "async-trait",
  "serde",
@@ -7224,14 +7224,14 @@ dependencies = [
 
 [[package]]
 name = "wr-fs"
-version = "0.8.1"
+version = "0.8.2"
 dependencies = [
  "tempfile",
 ]
 
 [[package]]
 name = "wr-local"
-version = "0.8.1"
+version = "0.8.2"
 dependencies = [
  "async-trait",
  "getrandom 0.3.4",
@@ -7247,7 +7247,7 @@ dependencies = [
 
 [[package]]
 name = "wr-serial"
-version = "0.8.1"
+version = "0.8.2"
 dependencies = [
  "async-trait",
  "serde",
@@ -7260,7 +7260,7 @@ dependencies = [
 
 [[package]]
 name = "wr-sftp"
-version = "0.8.1"
+version = "0.8.2"
 dependencies = [
  "russh-sftp",
  "serde",
@@ -7270,7 +7270,7 @@ dependencies = [
 
 [[package]]
 name = "wr-ssh"
-version = "0.8.1"
+version = "0.8.2"
 dependencies = [
  "async-trait",
  "dirs",
@@ -7289,7 +7289,7 @@ dependencies = [
 
 [[package]]
 name = "wr-telnet"
-version = "0.8.1"
+version = "0.8.2"
 dependencies = [
  "async-trait",
  "serde",
@@ -7302,7 +7302,7 @@ dependencies = [
 
 [[package]]
 name = "wr-vault"
-version = "0.8.1"
+version = "0.8.2"
 dependencies = [
  "argon2 0.5.3",
  "async-trait",
@@ -7327,7 +7327,7 @@ checksum = "1ffae5123b2d3fc086436f8834ae3ab053a283cfac8fe0a0b8eaae044768a4c4"
 
 [[package]]
 name = "wrustty"
-version = "0.8.1"
+version = "0.8.2"
 dependencies = [
  "async-trait",
  "base64 0.22.1",
