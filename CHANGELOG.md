@@ -11,6 +11,14 @@ release job publishes it as the GitHub release notes.
 
 ## [Unreleased]
 
+### Fixed
+
+- Closing the window always ends wRusTTY. On Windows, shutting down the webview
+  could hang, leaving a process with no window that kept every later launch from
+  opening until it was ended in Task Manager. If closing hasn't finished after
+  five seconds, the process now ends itself, with the window's size and position
+  already saved.
+
 ## [0.8.2] - 2026-12-23
 
 ### Changed

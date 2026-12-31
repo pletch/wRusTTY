@@ -43,6 +43,7 @@ import { startDirFor } from './lib/fileActions'
 import { resolveRemotePath, splitRemotePath } from './lib/pathDetect'
 import { openLocalPath } from './lib/localOpen'
 import { notifyInBackground, flashWindow } from './lib/notify'
+import { beginExit } from './lib/exitDeadline'
 import * as profiles from './lib/profiles'
 import type { SessionProfile } from './lib/profiles'
 import * as vault from './lib/vault'
@@ -400,9 +401,10 @@ function App() {
   // the close button silently does nothing). Window-state saves geometry on
   // CloseRequested, before this runs.
   useEffect(() => {
-    const unlisten = getCurrentWindow().onCloseRequested((event) => {
+    const unlisten = getCurrentWindow().onCloseRequested(async (event) => {
       const { connected, enabled } = closeGuardRef.current
-      if (!enabled || connected === 0) return
+      // Awaited, so it's in place before the API destroys the window.
+      if (!enabled || connected === 0) return beginExit()
       event.preventDefault()
       setModal({ kind: 'confirmCloseWindow', count: connected })
     })
@@ -1760,8 +1762,8 @@ function App() {
                 onConfirm={() => {
                   closeModal()
                   // destroy(): close() would re-enter the close hook.
-                  getCurrentWindow()
-                    .destroy()
+                  beginExit()
+                    .then(() => getCurrentWindow().destroy())
                     .catch((e) => toast.error(`Couldn't close the window: ${e}`))
                 }}
                 onCancel={closeModal}

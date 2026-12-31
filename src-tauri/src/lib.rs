@@ -17,6 +17,8 @@ mod elevation;
 #[cfg(all(desktop, not(windows)))]
 #[path = "elevation_unsupported.rs"]
 mod elevation;
+#[cfg(desktop)]
+mod exit_deadline;
 
 #[cfg(desktop)]
 pub use elevation::elevated_entry_point;
@@ -290,6 +292,8 @@ pub fn run() {
             coalesce::set_inflight_window,
             #[cfg(desktop)]
             attention::flash_window,
+            #[cfg(desktop)]
+            exit_deadline::begin_exit,
         ])
         .on_page_load(|webview, payload| {
             #[cfg(desktop)]
