@@ -56,6 +56,74 @@ impl SshConfig {
     }
 }
 
+impl Default for SshConfig {
+    fn default() -> Self {
+        Self {
+            host: String::new(),
+            port: 22,
+            username: String::new(),
+            auth: AuthMethod::Password {
+                password: String::new(),
+            },
+            jump: None,
+            term_type: None,
+            keepalive_seconds: None,
+            proxy: None,
+        }
+    }
+}
+
+/// How to authenticate once the transport and host key are trusted.
+///
+/// `ZeroizeOnDrop`: these carry secrets cloned out of the vault at connect.
+/// `Deserialize` is needed inbound (`ssh_connect` receives an `SshConfig` from
+/// the webview), but nothing here may be serialized outbound, to disk or logs;
+/// session snapshots drop ad hoc SSH panes for this reason.
+#[derive(Clone, Serialize, Deserialize, ZeroizeOnDrop)]
+#[serde(tag = "type")]
+pub enum AuthMethod {
+    Password {
+        password: String,
+    },
+    PublicKey {
+        key_path: String,
+        passphrase: Option<String>,
+    },
+    /// `PublicKey` with the key already loaded from the vault. Built only by
+    /// `resolve_auth`, never sent from the frontend.
+    PublicKeyMaterial {
+        key_material: String,
+        passphrase: Option<String>,
+    },
+    /// PAM/2FA-style challenge-response; the prompts round-trip through the
+    /// session layer.
+    KeyboardInteractive,
+    /// Delegate to a running SSH agent (Pageant, or the Windows OpenSSH agent).
+    /// No key material enters this process, and it's the only way to use
+    /// unexportable keys (FIDO2, PIV smartcards, YubiKeys).
+    Agent,
+}
+
+/// Hand-written, like `Dek`/`Kek` in `wr-vault`'s `key.rs`: a derived `Debug`
+/// is one `tracing::debug!` away from writing a password or private key into
+/// the unencrypted logs folder. `key_path` is printed, since it tells "wrong
+/// key" from "wrong passphrase"; anything secret isn't.
+impl std::fmt::Debug for AuthMethod {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Password { .. } => f.write_str("Password(<redacted>)"),
+            Self::PublicKey { key_path, .. } => f
+                .debug_struct("PublicKey")
+                .field("key_path", key_path)
+                .field("passphrase", &"<redacted>")
+                .finish(),
+            Self::PublicKeyMaterial { .. } => f.write_str("PublicKeyMaterial(<redacted>)"),
+            Self::KeyboardInteractive => f.write_str("KeyboardInteractive"),
+            Self::Agent => f.write_str("Agent"),
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -192,73 +260,5 @@ mod tests {
         let rendered = format!("{config:?}");
         assert!(!rendered.contains("jumppw"));
         assert!(rendered.contains("bastion"));
-    }
-}
-
-impl Default for SshConfig {
-    fn default() -> Self {
-        Self {
-            host: String::new(),
-            port: 22,
-            username: String::new(),
-            auth: AuthMethod::Password {
-                password: String::new(),
-            },
-            jump: None,
-            term_type: None,
-            keepalive_seconds: None,
-            proxy: None,
-        }
-    }
-}
-
-/// How to authenticate once the transport and host key are trusted.
-///
-/// `ZeroizeOnDrop`: these carry secrets cloned out of the vault at connect.
-/// `Deserialize` is needed inbound (`ssh_connect` receives an `SshConfig` from
-/// the webview), but nothing here may be serialized outbound, to disk or logs;
-/// session snapshots drop ad hoc SSH panes for this reason.
-#[derive(Clone, Serialize, Deserialize, ZeroizeOnDrop)]
-#[serde(tag = "type")]
-pub enum AuthMethod {
-    Password {
-        password: String,
-    },
-    PublicKey {
-        key_path: String,
-        passphrase: Option<String>,
-    },
-    /// `PublicKey` with the key already loaded from the vault. Built only by
-    /// `resolve_auth`, never sent from the frontend.
-    PublicKeyMaterial {
-        key_material: String,
-        passphrase: Option<String>,
-    },
-    /// PAM/2FA-style challenge-response; the prompts round-trip through the
-    /// session layer.
-    KeyboardInteractive,
-    /// Delegate to a running SSH agent (Pageant, or the Windows OpenSSH agent).
-    /// No key material enters this process, and it's the only way to use
-    /// unexportable keys (FIDO2, PIV smartcards, YubiKeys).
-    Agent,
-}
-
-/// Hand-written, like `Dek`/`Kek` in `wr-vault`'s `key.rs`: a derived `Debug`
-/// is one `tracing::debug!` away from writing a password or private key into
-/// the unencrypted logs folder. `key_path` is printed, since it tells "wrong
-/// key" from "wrong passphrase"; anything secret isn't.
-impl std::fmt::Debug for AuthMethod {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::Password { .. } => f.write_str("Password(<redacted>)"),
-            Self::PublicKey { key_path, .. } => f
-                .debug_struct("PublicKey")
-                .field("key_path", key_path)
-                .field("passphrase", &"<redacted>")
-                .finish(),
-            Self::PublicKeyMaterial { .. } => f.write_str("PublicKeyMaterial(<redacted>)"),
-            Self::KeyboardInteractive => f.write_str("KeyboardInteractive"),
-            Self::Agent => f.write_str("Agent"),
-        }
     }
 }
