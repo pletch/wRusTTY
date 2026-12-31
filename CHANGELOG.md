@@ -21,6 +21,13 @@ release job publishes it as the GitHub release notes.
   five seconds, the process now ends itself, with the window's size and position
   already saved.
 
+### Security
+
+- `zbus` is updated to 5.19.2 and `zvariant` to 5.15.2 for RUSTSEC-2026-0724,
+  -0740 and -0741, which let another local program cut an app off from D-Bus or
+  use up its memory. Only Linux builds use them, so the Windows and Android apps
+  weren't affected.
+
 ## [0.8.2] - 2026-12-23
 
 ### Changed
